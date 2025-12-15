@@ -69,9 +69,6 @@ Statistical Learning project/
 ├── ML.pdf                             # Final report (PDF)
 ├── Proposal.pdf                       # Project proposal
 ├── Phishing_URL_Dataset.csv           # Main dataset (52,993 samples)
-├── hw3/                               # Separate homework assignment
-│   ├── nutrients_clustering_hw.ipynb
-│   └── NutrientsHypertension.csv
 └── [Other supporting files]
 ```
 
