@@ -1,7 +1,7 @@
 # Multi-Modal Phishing Detection: A Statistical Learning Approach
 
 **Author:** Murali Ediga  
-**Date:** December 2024  
+**Date:** December 14, 2025
 **Course:** Statistical Learning
 
 ---
@@ -275,26 +275,13 @@ scipy
 ### Data
 - `Phishing_URL_Dataset.csv`: Main dataset (52,993 URLs, 56 features)
 
-### Supporting Files
-- Various interim reports and proposal drafts
-- `hw3/`: Separate homework assignment (Nutrients clustering)
 
----
 
-## Citation
 
-If you use this work, please cite:
-
-```
-Ediga, M. (2024). Multi-Modal Phishing Detection: A Statistical Learning Approach. 
-Statistical Learning Course Project.
 ```
 
 ---
 
-## License
-
-This project is for academic purposes. The dataset may have its own licensing terms.
 
 ---
 
