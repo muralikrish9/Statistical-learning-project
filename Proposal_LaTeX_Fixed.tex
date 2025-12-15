@@ -1,0 +1,154 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{setspace}
+\usepackage{microtype}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{cite}
+
+\title{\textbf{Statistical Learning Project: Multi-Modal Phishing Detection Analysis}}
+\author{Murali Ediga}
+\date{\today}
+
+% Reduce title spacing
+\makeatletter
+\renewcommand{\@maketitle}{%
+  \newpage
+  \null
+  \vskip 1em%
+  \begin{center}%
+  \let \footnote \thanks
+    {\LARGE \@title \par}%
+    \vskip 0.5em%
+    {\large
+      \lineskip .5em%
+      \begin{tabular}[t]{c}%
+        \@author
+      \end{tabular}\par}%
+    \vskip 0.5em%
+    {\large \@date}%
+  \end{center}%
+  \par
+  \vskip 1em}
+\makeatother
+
+\begin{document}
+
+\maketitle
+
+\singlespacing
+
+% Optimize spacing for 2-page limit
+\titlespacing*{\section}{0pt}{8pt plus 1pt minus 1pt}{4pt plus 1pt minus 1pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 1pt minus 1pt}{3pt plus 1pt minus 1pt}
+\titlespacing*{\subsubsection}{0pt}{4pt plus 1pt minus 1pt}{2pt plus 1pt minus 1pt}
+
+% Reduce itemize spacing
+\setlist{itemsep=1pt,parsep=1pt,topsep=2pt,partopsep=1pt}
+
+% Reduce paragraph spacing
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{0pt}
+
+\section{Introduction and Dataset Overview}
+
+\subsection{Dataset Selection}
+
+\textbf{Dataset Name:} Phishing URL Dataset
+
+\textbf{Description:} The dataset consists of approximately 235,807 rows and 56 features, designed to capture a wide spectrum of information about URLs, their structure, and their associated webpage properties.
+
+\textbf{The features include:}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Lexical/Structural:} URLLength, NoOfSubDomain, CharContinuationRate, digit and special character ratios
+    \item \textbf{Behavioral/Webpage Footprint:} LineOfCode, NoOfImage, NoOfCSS, NoOfJS, NoOfExternalRef
+    \item \textbf{Security Cues:} IsHTTPS, HasPasswordField, HasExternalFormSubmit
+    \item \textbf{Obfuscation Indicators:} HasObfuscation, NoOfObfuscatedChar, ObfuscationRatio
+    \item \textbf{Probabilistic/Semantic Scores:} TLDLegitimateProb, DomainTitleMatchScore, URLTitleMatchScore
+\end{itemize}
+
+\textbf{Unique Traits:}
+\begin{itemize}[leftmargin=*]
+    \item Mix of binary, continuous, and categorical features across structural, content, and security domains
+    \item Targets include not just phishing labels but nuanced variables such as probabilistic legitimacy scores and resource counts, enabling multi-angle ML tasks
+    \item The dataset aligns with recent research \cite{ieee2023comprehensive, phiussiil2024} emphasizing multi-modal signals for phishing risk assessment
+\end{itemize}
+
+\subsection{Problem Formulation}
+
+\subsubsection{A. Classification Problem}
+
+\textbf{Target Variable:} HasObfuscation
+
+\textbf{Why Categorical:} This is a binary indicator (0/1) denoting whether a URL uses obfuscation strategies such as percent-encoding, homoglyphs, or excessive random characters.
+
+\textbf{Goal:} Train a classifier to detect obfuscation, which is a preliminary phishing indicator. Obfuscation is widely used to bypass filters and confuse users, so catching it early enhances system resilience.
+
+\subsubsection{B. Regression Problem}
+
+\textbf{Target Variable:} LineOfCode
+
+\textbf{Meaning of Prediction:} Predict the number of HTML lines a webpage contains, reflecting its complexity and sophistication. Phishing kits often produce very short pages, while high-fidelity impersonations mimic the large footprints of real sites.
+
+\textbf{Why Continuous:} LineOfCode spans from tens to thousands, forming a skewed, continuous distribution. This makes it a classic regression variable.
+
+\textbf{Goal:} Build a model to estimate webpage complexity from URL-level and resource features. This provides a proxy for attack sophistication and can help triage which pages merit deeper inspection.
+
+\subsubsection{C. Clustering Problem}
+
+\textbf{Features Used:}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{URL complexity:} URLLength, NoOfSubDomain, CharContinuationRate
+    \item \textbf{Webpage footprint:} LineOfCode, NoOfJS, NoOfCSS, NoOfImage
+    \item \textbf{Security cues:} IsHTTPS, HasPasswordField, HasExternalFormSubmit
+    \item \textbf{Obfuscation measures:} ObfuscationRatio, NoOfObfuscatedChar
+\end{itemize}
+
+\textbf{Goal of Clustering:} Uncover latent archetypes of websites beyond the binary phishing label.
+
+\textbf{Potential clusters could include:}
+\begin{enumerate}[leftmargin=*]
+    \item Minimalist, fast-deploy phishing kits (tiny footprint, high obfuscation)
+    \item Brand impersonators (large footprint, many resources, password forms)
+    \item Redirect farms (moderate size, high obfuscation, multiple self-references)
+    \item Legitimate but ad-heavy pages (large resource counts, popups/iframes)
+    \item Sophisticated attack campaigns (complex patterns, multiple obfuscation techniques)
+\end{enumerate}
+
+Using deep clustering techniques (e.g., autoencoder embeddings + DBSCAN), we can identify nonlinear structures in the data that reveal campaign families or site behavior types.
+
+\section{Relevance \& Motivation}
+
+These three tasks are meaningful because they align with real-world challenges in phishing detection and cybersecurity operations:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Classification (HasObfuscation):} Offers a proactive defense layer, flagging suspicious encoding strategies even before labeling a site phishing. This improves early warning capabilities.
+    
+    \item \textbf{Regression (LineOfCode):} Moves beyond binary detection to quantify attack sophistication, enabling security teams to prioritize investigations and allocate resources effectively.
+    
+    \item \textbf{Clustering (Deep Exploratory Analysis):} Helps uncover emerging attack archetypes and phishing kit families without supervision, supporting threat intelligence and forensic attribution.
+\end{itemize}
+
+By combining these perspectives, the project addresses not only ``Can we detect phishing?'' but also ``How do attackers differ in strategy, and how complex are their methods?'' This holistic approach is both academically rigorous and practically relevant, echoing the direction of current research in phishing defense.
+
+\begin{thebibliography}{9}
+
+\bibitem{ieee2023comprehensive}
+A Comprehensive Study of Web Phishing Detection Using Machine and Deep Learning Architecture, IEEE, 2023. Available: \url{https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=10306583}
+
+\bibitem{phiussiil2024}
+PhiUSIIL: A diverse security profile empowered phishing URL detection framework based on similarity index and incremental learning, 2024.
+
+\end{thebibliography}
+
+\end{document}
