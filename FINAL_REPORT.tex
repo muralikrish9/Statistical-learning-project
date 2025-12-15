@@ -1,0 +1,424 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+
+\geometry{margin=1in}
+
+\title{Multi-Modal Phishing Detection: A Statistical Learning Approach}
+\author{Murali Ediga}
+\date{December 2024}
+
+\begin{document}
+
+\maketitle
+
+\section{Executive Summary}
+
+This project implements a comprehensive machine learning framework for phishing detection using a dataset of 52,993 URLs with 56 engineered features. We address three complementary machine learning problems: binary classification for obfuscation detection, regression for webpage complexity prediction, and unsupervised clustering for discovering phishing archetypes.
+
+\textbf{Key Findings:}
+\begin{itemize}
+    \item \textbf{Classification:} Random Forest achieved 99.91\% accuracy with 65.79\% precision and 92.59\% recall in detecting URL obfuscation, significantly outperforming Logistic Regression (99.50\% accuracy, 25.23\% precision, 100\% recall).
+    \item \textbf{Regression:} Both Linear and Ridge Regression models achieved similar performance (R$^2$ = 0.156), explaining approximately 16\% of variance in webpage complexity---indicating a challenging prediction task with non-linear relationships.
+    \item \textbf{Clustering:} Autoencoder-enhanced K-Means and DBSCAN identified distinct website archetypes, with K-Means finding 3 interpretable clusters (Silhouette: 0.402) and DBSCAN discovering 6 clusters plus noise points (Silhouette: 0.404).
+\end{itemize}
+
+The project successfully demonstrates that multiple machine learning paradigms can provide complementary insights for cybersecurity applications, with each approach addressing different aspects of the phishing detection problem.
+
+\section{Introduction and Project Motivation}
+
+Phishing attacks remain a persistent threat in cybersecurity, with attackers continuously evolving their tactics to evade detection. Traditional detection methods rely on binary classification, but a more nuanced approach can provide deeper insights into attack patterns, sophistication levels, and potential threat intelligence.
+
+This project applies statistical learning techniques to analyze phishing URLs from multiple angles:
+\begin{enumerate}
+    \item \textbf{Early Detection:} Identifying obfuscation techniques before full phishing classification
+    \item \textbf{Sophistication Assessment:} Quantifying attack complexity through webpage characteristics
+    \item \textbf{Pattern Discovery:} Uncovering latent attack archetypes without requiring labeled data
+\end{enumerate}
+
+This multi-modal approach enables security teams to prioritize investigations, understand attack trends, and develop more robust defense strategies.
+
+\section{Dataset Overview}
+
+\textbf{Dataset:} Phishing URL Dataset \\
+\textbf{Size:} 52,993 URLs with 56 engineered features
+
+The dataset captures comprehensive information about URLs and their associated webpage properties across four key categories:
+
+\subsection{Feature Categories}
+
+\textbf{Lexical/Structural Features (URL-level):}
+\begin{itemize}
+    \item URL length, subdomain count, character composition ratios
+    \item Special character counts (ampersands, question marks, equals signs)
+    \item Character continuation patterns
+\end{itemize}
+
+\textbf{Behavioral/Webpage Footprint:}
+\begin{itemize}
+    \item Total lines of code, resource counts (images, JavaScript, CSS)
+    \item Self-references, external references, iframe counts
+    \item Popup and title presence indicators
+\end{itemize}
+
+\textbf{Security Indicators:}
+\begin{itemize}
+    \item HTTPS usage, password field presence
+    \item External form submission flags
+    \item Social network integration markers
+\end{itemize}
+
+\textbf{Obfuscation Measures:}
+\begin{itemize}
+    \item Obfuscation ratio, obfuscated character counts
+    \item Encoding patterns and suspicious character sequences
+\end{itemize}
+
+\subsection{Data Quality}
+
+\begin{itemize}
+    \item \textbf{Missing Values:} Minimal ($<$0.1\% across all features)
+    \item \textbf{Duplicates:} 11 duplicate rows removed (0.02\%)
+    \item \textbf{Outliers:} Capped at 99th percentile in training set only
+    \item \textbf{Final Dataset:} 52,971 samples after cleaning
+\end{itemize}
+
+\subsection{Target Variables}
+
+\textbf{Classification Target:} \texttt{HasObfuscation} (Binary)
+\begin{itemize}
+    \item Extreme class imbalance: 0.2\% positive cases (107 positive out of 52,993)
+    \item Represents URLs using obfuscation techniques
+\end{itemize}
+
+\textbf{Regression Target:} \texttt{LineOfCode} (Continuous)
+\begin{itemize}
+    \item Range: 2 to 10,388 lines of code
+    \item Right-skewed distribution with high variance
+    \item Measures webpage complexity
+\end{itemize}
+
+\section{Machine Learning Tasks and Models}
+
+\subsection{Classification: Obfuscation Detection}
+
+\textbf{Objective:} Detect URL obfuscation strategies (percent-encoding, homoglyphs, excessive random characters) as an early warning indicator.
+
+\textbf{Models Implemented:}
+
+\textbf{Model 1: Logistic Regression}
+\begin{itemize}
+    \item Algorithm: Logistic Regression with balanced class weights
+    \item Features: 13 URL complexity features (excluding data leakage features)
+    \item Hyperparameters: L-BFGS solver, max\_iter=1000, class\_weight='balanced'
+    \item Cross-validation: 5-fold stratified CV
+\end{itemize}
+
+\textbf{Model 2: Random Forest Classifier}
+\begin{itemize}
+    \item Algorithm: Random Forest with balanced class weights
+    \item Features: Same 13 features as Logistic Regression
+    \item Hyperparameters: n\_estimators=100, max\_depth=10, min\_samples\_split=20, min\_samples\_leaf=5
+    \item Ensemble method capturing non-linear relationships
+\end{itemize}
+
+\textbf{Key Feature:} Data leakage was identified and corrected by removing \texttt{NoOfObfuscatedChar} and \texttt{ObfuscationRatio} features that were directly derived from the target variable.
+
+\subsection{Regression: Webpage Complexity Prediction}
+
+\textbf{Objective:} Predict webpage complexity (\texttt{LineOfCode}) from URL-level and resource features to quantify attack sophistication.
+
+\textbf{Models Implemented:}
+
+\textbf{Model 1: Linear Regression}
+\begin{itemize}
+    \item Algorithm: Ordinary Least Squares (OLS)
+    \item Features: 13 webpage and resource features
+    \item Baseline model for comparison
+\end{itemize}
+
+\textbf{Model 2: Ridge Regression}
+\begin{itemize}
+    \item Algorithm: Ridge Regression with L2 regularization
+    \item Features: Same 13 features as Linear Regression
+    \item Hyperparameter tuning: GridSearchCV with alpha values [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+    \item Best alpha: 100.0 (strong regularization)
+\end{itemize}
+
+\subsection{Clustering: Phishing Archetype Discovery}
+
+\textbf{Objective:} Discover latent website archetypes beyond binary phishing labels to identify attack patterns and campaign families.
+
+\textbf{Models Implemented:}
+
+\textbf{Model 1: Autoencoder + K-Means}
+\begin{itemize}
+    \item Architecture: 12 $\rightarrow$ 64 $\rightarrow$ 32 $\rightarrow$ 16 (encoder), symmetric decoder
+    \item Training: 50 epochs, batch size 256, 20\% validation split
+    \item Final training loss: 0.0063, validation loss: 0.0027
+    \item Clustering: K-Means with k=3 (selected via silhouette analysis)
+\end{itemize}
+
+\textbf{Model 2: DBSCAN}
+\begin{itemize}
+    \item Algorithm: Density-Based Spatial Clustering
+    \item Hyperparameter tuning: Grid search on eps [0.5, 1.0, 1.5, 2.0, 2.5] and min\_samples [5, 10, 15, 20]
+    \item Best parameters: eps=2.5, min\_samples=10
+    \item Automatic noise detection (outliers identified as noise points)
+\end{itemize}
+
+\section{Final Performance Summaries}
+
+\subsection{Classification Results}
+
+\textbf{Logistic Regression Performance:}
+\begin{itemize}
+    \item \textbf{Accuracy:} 99.50\%
+    \item \textbf{Precision:} 25.23\%
+    \item \textbf{Recall:} 100.00\%
+    \item \textbf{F1-Score:} 40.30\%
+    \item \textbf{AUC:} 0.9987
+    \item \textbf{Cross-Validation F1:} 0.5716 $\pm$ 0.1395 (5-fold)
+\end{itemize}
+
+\textbf{Random Forest Performance:}
+\begin{itemize}
+    \item \textbf{Accuracy:} 99.91\%
+    \item \textbf{Precision:} 65.79\%
+    \item \textbf{Recall:} 92.59\%
+    \item \textbf{F1-Score:} 76.92\%
+    \item \textbf{AUC:} 0.9998
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Classification Model Comparison}
+\begin{tabular}{lcccc}
+\toprule
+Model & Accuracy & Precision & Recall & F1-Score \\
+\midrule
+Logistic Regression & 99.50\% & 25.23\% & 100.00\% & 40.30\% \\
+Random Forest & 99.91\% & 65.79\% & 92.59\% & 76.92\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Comparison Analysis:} Random Forest significantly outperformed Logistic Regression across all metrics except recall. The improvement in precision (25.23\% $\rightarrow$ 65.79\%, +40.56 percentage points) is particularly notable, indicating Random Forest's ability to capture non-linear feature interactions that Logistic Regression missed. Both models achieved near-perfect recall, which is critical for security applications where missing threats is costly.
+
+\textbf{Top Predictive Features:}
+\begin{enumerate}
+    \item NoOfAmpersandInURL (most important in both models)
+    \item URLLength
+    \item DegitRatioInURL
+    \item NoOfOtherSpecialCharsInURL
+    \item LetterRatioInURL
+\end{enumerate}
+
+\subsection{Regression Results}
+
+\textbf{Linear Regression Performance:}
+\begin{itemize}
+    \item \textbf{RMSE:} 4,275.17 lines
+    \item \textbf{MAE:} 699.84 lines
+    \item \textbf{R$^2$:} 0.1561 (15.61\% variance explained)
+    \item \textbf{Residual Statistics:} Mean = -8.43, Std = 4,275.29, Skewness = 72.34
+\end{itemize}
+
+\textbf{Ridge Regression Performance:}
+\begin{itemize}
+    \item \textbf{RMSE:} 4,274.73 lines
+    \item \textbf{MAE:} 699.43 lines
+    \item \textbf{R$^2$:} 0.1563 (15.63\% variance explained)
+    \item \textbf{Best Alpha:} 100.0
+    \item \textbf{Residual Statistics:} Mean = -8.42, Std = 4,274.85, Skewness = 72.38
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Regression Model Comparison (R$^2$ = coefficient of determination)}
+\begin{tabular}{lccc}
+\toprule
+Model & RMSE & MAE & R$^2$ \\
+\midrule
+Linear Regression & 4,275.17 & 699.84 & 0.1561 \\
+Ridge Regression & 4,274.73 & 699.43 & 0.1563 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Analysis:} Both models performed nearly identically, with Ridge Regression showing minimal improvement (0.0002 R$^2$ increase). The low R$^2$ (15.6\%) indicates that predicting webpage complexity from URL features alone is inherently challenging. The high skewness in residuals (72.3) suggests strong non-linear relationships that linear models cannot capture. The best alpha of 100.0 indicates strong regularization was needed, likely due to multicollinearity among features.
+
+\textbf{Top Predictive Features:}
+\begin{enumerate}
+    \item NoOfImage (strongest predictor)
+    \item NoOfSelfRef
+    \item NoOfiFrame
+    \item NoOfExternalRef
+    \item NoOfJS
+\end{enumerate}
+
+\subsection{Clustering Results}
+
+\textbf{K-Means (with Autoencoder) Performance:}
+\begin{itemize}
+    \item \textbf{Number of Clusters:} 3
+    \item \textbf{Silhouette Score:} 0.402
+    \item \textbf{Davies-Bouldin Score:} 1.050
+    \item \textbf{Cluster Distribution:}
+    \begin{itemize}
+        \item Cluster 0: 9,628 samples (18.2\%) - Legitimate Ad-Heavy Pages
+        \item Cluster 1: 43,274 samples (81.7\%) - Mixed/Unclear Pattern
+        \item Cluster 2: 69 samples (0.1\%) - Redirect Farm (anomalous)
+    \end{itemize}
+\end{itemize}
+
+\textbf{DBSCAN Performance:}
+\begin{itemize}
+    \item \textbf{Number of Clusters:} 6
+    \item \textbf{Noise Points:} 244 (0.46\%)
+    \item \textbf{Silhouette Score:} 0.404
+    \item \textbf{Cluster Distribution:}
+    \begin{itemize}
+        \item Cluster 0: 45,784 samples (86.4\%) - Dominant cluster
+        \item Cluster 1: 4,604 samples (8.7\%)
+        \item Clusters 2-5: Smaller clusters (1786, 528, 13, 12 samples)
+    \end{itemize}
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Clustering Algorithm Comparison}
+\begin{tabular}{lcc}
+\toprule
+Algorithm & Clusters & Silhouette Score \\
+\midrule
+K-Means & 3 & 0.402 \\
+DBSCAN & 6 & 0.404 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Analysis:} Both algorithms achieved similar silhouette scores ($\sim$0.40), indicating comparable cluster quality. K-Means found a more balanced 3-cluster structure that was easier to interpret, while DBSCAN identified 6 clusters plus noise points, revealing more granular patterns. The autoencoder successfully reduced the 12-dimensional feature space to 16 encoded dimensions, preserving essential patterns while removing noise.
+
+\textbf{Discovered Archetypes:}
+\begin{enumerate}
+    \item \textbf{Legitimate Ad-Heavy Pages} (18.2\%): High resource counts, HTTPS usage, password fields
+    \item \textbf{Mixed/Standard Pattern} (81.7\%): Average complexity, moderate security indicators
+    \item \textbf{Redirect Farm} (0.1\%): Extremely high LineOfCode (27,861), high obfuscation, anomalous patterns
+\end{enumerate}
+
+\section{Key Insights and Observations}
+
+\subsection{Classification Insights}
+
+\textbf{Extreme Class Imbalance Challenge:} The 0.2\% positive class rate presented significant challenges. Using balanced class weights was essential to achieve reasonable recall. Random Forest's superior performance demonstrates the value of non-linear models for capturing complex feature interactions in imbalanced datasets.
+
+\textbf{Perfect Recall Trade-off:} Logistic Regression achieved 100\% recall but with low precision (25.23\%), resulting in many false positives. While acceptable for security applications where missing threats is costly, Random Forest's balanced approach (92.59\% recall, 65.79\% precision) represents a better trade-off for operational deployment.
+
+\textbf{Feature Importance Alignment:} Both models identified URL parameter indicators (ampersands, special characters) as the strongest predictors, aligning with domain knowledge that obfuscated URLs often contain suspicious query parameters.
+
+\subsection{Regression Insights}
+
+\textbf{Limited Predictive Power:} The low R$^2$ (15.6\%) indicates that URL features alone are insufficient to accurately predict webpage complexity. This suggests that webpage complexity depends on factors not captured in URL structure, non-linear relationships require more sophisticated models, and log transformation or non-linear models might improve performance.
+
+\textbf{Model Similarity:} The near-identical performance between Linear and Ridge Regression (with strong regularization) suggests that overfitting was not the primary issue---rather, the linear model form itself is limiting.
+
+\subsection{Clustering Insights}
+
+\textbf{Dominant Pattern Discovery:} Both algorithms identified a dominant cluster representing approximately 80--86\% of websites, suggesting that most URLs follow a standard pattern. The smaller clusters and noise points represent anomalies worth investigating.
+
+\textbf{Archetype Interpretability:} K-Means' 3-cluster solution provided clear, interpretable archetypes that align with known website categories (legitimate ad-heavy, standard, and anomalous). DBSCAN's additional granularity revealed more nuanced patterns but at the cost of interpretability.
+
+\textbf{Anomaly Detection:} DBSCAN's automatic noise detection (244 points, 0.46\%) identified potential outliers that might represent sophisticated attacks or unusual patterns not captured by density-based clustering.
+
+\section{Final Reflections}
+
+\subsection{Most Interesting or Surprising Findings}
+
+\textbf{Surprising Finding 1: Perfect Recall Achievement} The most surprising result was Logistic Regression achieving 100\% recall on the test set, catching all obfuscated URLs despite extreme class imbalance. This demonstrates the effectiveness of balanced class weights for imbalanced classification tasks, though the trade-off was high false positive rate.
+
+\textbf{Surprising Finding 2: Minimal Ridge Regression Improvement} The near-identical performance between Linear and Ridge Regression was unexpected, suggesting that regularization provided little benefit. This indicates that overfitting was not the primary issue---the linear model form itself is fundamentally limited for this prediction task.
+
+\textbf{Interesting Finding 3: Clustering Archetype Discovery} The clustering analysis revealed a clear dominant pattern (80\%+ of websites) with distinct anomalous subgroups. The discovery of a ``Redirect Farm'' archetype (69 samples with extremely high complexity) provides actionable intelligence for security teams to investigate.
+
+\textbf{Interesting Finding 4: Feature Importance Consistency} The consistency in feature importance across different models (URL parameters consistently top predictors) provides confidence that these are genuinely important signals, not model artifacts.
+
+\subsection{Ethical Concerns and Limitations}
+
+\textbf{Ethical Concerns:}
+
+\begin{enumerate}
+    \item \textbf{False Positive Impact:} High false positive rates could lead to legitimate websites being flagged as suspicious, potentially harming businesses or causing user inconvenience. The Random Forest model addresses this better than Logistic Regression.
+    
+    \item \textbf{Privacy Implications:} URL analysis inherently involves examining website structures, though no personally identifiable information (PII) was extracted from URLs themselves.
+    
+    \item \textbf{Bias and Fairness:} The dataset may not represent all types of websites equally, potentially leading to biased detection against certain website categories. Further analysis of false positive patterns across website types would be valuable.
+\end{enumerate}
+
+\textbf{Limitations:}
+
+\begin{enumerate}
+    \item \textbf{Dataset Size:} The notebook uses 52,993 samples, representing a subset of the available data due to computational constraints.
+    
+    \item \textbf{Low Regression R$^2$:} The regression models explain only 15.6\% of variance, indicating limited predictive power. This suggests that URL features alone are insufficient for accurate complexity prediction.
+    
+    \item \textbf{Model Complexity vs. Interpretability Trade-off:} Random Forest provides better performance but is less interpretable than Logistic Regression. In security contexts, interpretability can be crucial for understanding model decisions.
+    
+    \item \textbf{Temporal Validity:} Phishing tactics evolve rapidly. Models trained on current data may not generalize well to future attack patterns without regular retraining.
+\end{enumerate}
+
+\subsection{What Would You Do Differently?}
+
+\textbf{Methodological Improvements:}
+
+\begin{enumerate}
+    \item \textbf{Address Class Imbalance More Systematically:} Experiment with SMOTE (Synthetic Minority Oversampling Technique) in addition to class weights, try cost-sensitive learning approaches, and consider ensemble methods specifically designed for imbalanced data.
+    
+    \item \textbf{Improve Regression Models:} Apply log transformation to target variable (LineOfCode) to address skewness, try non-linear models (Random Forest Regressor, XGBoost, or neural networks), create interaction terms and polynomial features, and use ensemble methods to combine multiple models.
+    
+    \item \textbf{Enhanced Clustering:} Use UMAP instead of PCA for better dimensionality reduction visualization, try Hierarchical/Agglomerative clustering as a third algorithm for comparison, use Gaussian Mixture Models for probabilistic clustering, and analyze cluster characteristics in more depth.
+    
+    \item \textbf{Better Feature Engineering:} Include domain-specific features (URL entropy, domain age, certificate information), temporal features if timestamp data available, and interaction features between URL structure and resource counts.
+\end{enumerate}
+
+\textbf{Technical Improvements:}
+
+\begin{enumerate}
+    \item \textbf{Comprehensive Model Interpretability:} Use SHAP (SHapley Additive exPlanations) values for model-agnostic interpretability, partial dependence plots for feature interactions, and LIME (Local Interpretable Model-agnostic Explanations) for individual predictions.
+    
+    \item \textbf{Robust Evaluation:} Conduct statistical significance testing between model performances, use learning curves to assess bias-variance trade-off, and implement more sophisticated cross-validation strategies.
+    
+    \item \textbf{Documentation and Reproducibility:} Document all sampling decisions clearly, use version control for dataset and code, detailed logging of hyperparameter choices and rationale, and create reproducible research pipeline.
+\end{enumerate}
+
+\textbf{Project Management:}
+
+\begin{enumerate}
+    \item \textbf{Earlier Identification of Data Leakage:} Implement systematic feature audits before model training, use domain knowledge checks for feature-target relationships, and automated correlation analysis flags for suspiciously high correlations.
+    
+    \item \textbf{Computational Efficiency:} Implement incremental learning for large-scale clustering, use sampling strategies more systematically throughout, and consider cloud computing resources for full dataset processing.
+\end{enumerate}
+
+\section{Conclusion}
+
+This project successfully demonstrates the value of a multi-modal machine learning approach to phishing detection. By addressing the problem from classification, regression, and clustering perspectives, we gained complementary insights that would not be possible with a single approach.
+
+\textbf{Key Achievements:}
+\begin{itemize}
+    \item Successfully detected URL obfuscation with 99.91\% accuracy (Random Forest)
+    \item Identified key predictors of webpage complexity (image counts, resource references)
+    \item Discovered interpretable website archetypes through unsupervised learning
+    \item Corrected critical data leakage issues, ensuring valid results
+\end{itemize}
+
+\textbf{Future Directions:} The low R$^2$ in regression and the discovery of distinct archetypes suggest opportunities for non-linear regression models to improve complexity prediction, deeper analysis of discovered clusters for threat intelligence, integration of temporal and domain-specific features, and real-world deployment with continuous learning capabilities.
+
+The project highlights both the potential and limitations of statistical learning methods for cybersecurity applications, providing a foundation for more sophisticated detection systems.
+
+\end{document}
